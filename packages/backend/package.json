@@ -1,0 +1,16 @@
+{
+  "name": "@bakery-sst/backend",
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-rds-data": "^3.968.0",
+    "drizzle-kit": "^0.31.8",
+    "drizzle-orm": "^0.45.1",
+    "hono": "^4.11.4",
+    "sst": "*"
+  },
+  "devDependencies": {
+    "@tsconfig/node22": "^22.0.5",
+    "@types/aws-lambda": "^8"
+  }
+}
