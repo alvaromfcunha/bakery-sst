@@ -6,6 +6,9 @@ export const site = new sst.aws.StaticSite("Site", {
     command: "npm run build",
     output: "dist",
   },
+  dev: {
+    url: "http://localhost:5173"
+  },
   environment: {
     VITE_API_URL: api.url,
   },

@@ -3,6 +3,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "start": "bun run src/api.ts",
+    "dev": "bun --watch src/api.ts",
     "typecheck": "tsc --noEmit",
     "migrate": "sst shell -- tsx src/db/migrate.ts"
   },

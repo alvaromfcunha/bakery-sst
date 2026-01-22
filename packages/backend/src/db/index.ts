@@ -1,2 +1,2 @@
 export { todoRepository } from "./repositories/todoRepository";
-export { Todo } from "./entities/todo";
+export type { Todo } from "./entities/todo";

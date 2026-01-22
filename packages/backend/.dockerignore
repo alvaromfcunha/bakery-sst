@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log
+.env
+.env.local
+.DS_Store
+*.log
+.git
+.gitignore
+README.md
+.sst
+dist
+build
+coverage
+*.test.ts
+*.spec.ts
+sst-env.d.ts

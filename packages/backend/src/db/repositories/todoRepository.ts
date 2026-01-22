@@ -1,5 +1,5 @@
 import { executeQuery, executeStatement } from "../client";
-import { Todo } from "../entities/todo";
+import type { Todo } from "../entities/todo";
 
 export const todoRepository = {
   async findAll(): Promise<Todo[]> {

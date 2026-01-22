@@ -1,0 +1,8 @@
+[install]
+# Bun configuration for package installation
+
+[test]
+# Test configuration (if tests are added later)
+
+[run]
+# Runtime configuration
