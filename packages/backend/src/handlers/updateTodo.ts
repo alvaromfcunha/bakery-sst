@@ -1,12 +1,13 @@
 import { Context } from "hono";
 
-import { db } from "../db";
-import { todosTable } from "../db/schema";
+import { todoRepository } from "../db";
 
 export const updateTodo = async (ctx: Context) => {
+  const { id } = ctx.req.param()
   const { isCompleted } = await ctx.req.json();
 
-  await db.update(todosTable).set({ isCompleted });
+  await todoRepository.update(Number(id), isCompleted);
 
-  return ctx.status(200);
+  ctx.status(200);
+  return ctx.text("updated");
 };

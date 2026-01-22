@@ -4,12 +4,14 @@
   "workspaces": [
     "packages/*"
   ],
-  "scripts": {},
+  "scripts": {
+    "dev": "sst dev --mode=basic"
+  },
   "devDependencies": {
     "@tsconfig/node22": "^22.0.5",
     "typescript": "^5"
   },
   "dependencies": {
-    "sst": "^3"
+    "sst": "3.9.44"
   }
 }

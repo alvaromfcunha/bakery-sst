@@ -1,0 +1,17 @@
+meta {
+  name: get todos
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/todo
+  body: none
+  auth: none
+}
+
+body:json {
+  {
+    "content": "salvedog"
+  }
+}

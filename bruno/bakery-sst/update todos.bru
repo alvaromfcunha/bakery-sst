@@ -1,0 +1,21 @@
+meta {
+  name: update todos
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/todo/:id
+  body: json
+  auth: none
+}
+
+params:path {
+  id: 1
+}
+
+body:json {
+  {
+    "isCompleted": true
+  }
+}

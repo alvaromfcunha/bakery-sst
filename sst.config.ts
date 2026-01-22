@@ -10,7 +10,13 @@ export default $config({
     };
   },
   async run() {
-    await import("./infra/api");
-    await import("./infra/db")
+    await import("./infra/db");
+    const api = await import("./infra/api");
+    const site = await import("./infra/site");
+
+    return {
+      API_URL: api.api.url,
+      SITE_URL: site.site.url,
+    }
   },
 });

@@ -4,7 +4,7 @@ This document provides coding guidelines and conventions for AI agents working o
 
 ## Project Overview
 
-- **Stack**: SST v3 (AWS Serverless), Hono, TypeScript, Drizzle ORM, Aurora PostgreSQL
+- **Stack**: SST v3 (AWS Serverless), Hono, TypeScript, Aurora PostgreSQL Data API
 - **Runtime**: Node.js 22.18.0
 - **Architecture**: Monorepo using npm workspaces
 - **Infrastructure**: AWS Lambda (Function URLs), Aurora Serverless with Data API, VPC
@@ -43,15 +43,13 @@ npx sst remove
 ### Database Migrations
 
 ```bash
-# Generate migration from schema changes
+# Migrations are SQL files in src/db/migrations/
+# Create a new migration file with a numbered prefix
+# Example: 002_add_description_to_todos.sql
+
+# Run all migrations (requires deployed database - uses sst shell)
 cd packages/backend
-npx drizzle-kit generate
-
-# Apply migrations (requires deployed database)
-npx sst shell "npx drizzle-kit migrate"
-
-# Access database console
-npx drizzle-kit studio
+npm run migrate
 ```
 
 ### Type Checking
@@ -77,8 +75,15 @@ npx tsc --noEmit
 packages/backend/src/
 ├── api.ts              # Main API entry point (Hono app)
 ├── db/
-│   ├── index.ts        # Database client singleton
-│   └── schema.ts       # Drizzle table schemas
+│   ├── index.ts        # Exports repositories and entities
+│   ├── client.ts       # RDS Data API wrapper
+│   ├── migrate.ts      # Migration runner
+│   ├── entities/       # TypeScript interfaces
+│   │   └── todo.ts
+│   ├── repositories/   # Data API repositories
+│   │   └── todoRepository.ts
+│   └── migrations/     # SQL migration files
+│       └── 001_create_todos_table.sql
 └── handlers/
     ├── getTodos.ts     # Route handler functions
     ├── createTodo.ts
@@ -88,10 +93,10 @@ packages/backend/src/
 ### Naming Conventions
 
 - **Files**: camelCase (`getTodos.ts`, `api.ts`)
-- **Variables/Functions**: camelCase (`getTodos`, `createTodo`, `todosTable`)
-- **Types/Interfaces**: PascalCase (`Context`, `RDSDataClient`)
+- **Variables/Functions**: camelCase (`getTodos`, `createTodo`, `todoRepository`)
+- **Types/Interfaces/Classes**: PascalCase (`Context`, `Todo`, `AppDataSource`)
 - **SST Resources**: PascalCase (`MyApi`, `DBVpc`, `DB`)
-- **Database tables**: snake_case in migrations, exported as camelCase with `Table` suffix
+- **Database tables**: snake_case in database, PascalCase entity classes
 
 ### Import Organization
 
@@ -103,10 +108,8 @@ Order imports as follows:
 
 ```typescript
 import { Context } from "hono";
-import { eq } from "drizzle-orm";
 
-import { db } from "../db";
-import { todosTable } from "../db/schema";
+import { getTodoRepository } from "../db";
 ```
 
 ### TypeScript Guidelines
@@ -119,14 +122,13 @@ import { todosTable } from "../db/schema";
 **Type Safety**:
 - Always add explicit types for function parameters
 - Prefer type inference for return types
-- Use Drizzle's type inference for database types
 - Avoid `any`, use `unknown` if type is truly unknown
 
 ```typescript
 // Good
 export const createTodo = async (ctx: Context) => {
   const { content } = await ctx.req.json();
-  await db.insert(todosTable).values({ content });
+  await todoRepository.create(content, false);
   return ctx.status(201);
 };
 
@@ -143,15 +145,14 @@ All route handlers follow this pattern:
 ```typescript
 import { Context } from "hono";
 
-import { db } from "../db";
-import { todosTable } from "../db/schema";
+import { todoRepository } from "../db";
 
 export const handlerName = async (ctx: Context) => {
   // 1. Extract and validate request data
   const data = await ctx.req.json();
   
-  // 2. Perform database operations
-  const result = await db.select().from(todosTable);
+  // 2. Perform database operations using repository
+  const result = await todoRepository.findAll();
   
   // 3. Return JSON response with status
   return ctx.json(result, 200);
@@ -165,34 +166,44 @@ export const handlerName = async (ctx: Context) => {
 
 ### Database Patterns
 
-**Schema definition**:
+**Entity definition**:
 
 ```typescript
-import { integer, pgTable, varchar, boolean } from "drizzle-orm/pg-core";
-
-export const todosTable = pgTable("todos", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  content: varchar({ length: 255 }).notNull(),
-  isCompleted: boolean().notNull().default(false),
-});
+export interface Todo {
+  id: number;
+  content: string;
+  isCompleted: boolean;
+}
 ```
 
-**Database operations**:
+**Database operations** (using Repository pattern):
 
 ```typescript
 // Select all
-const todos = await db.select().from(todosTable);
+const todos = await todoRepository.findAll();
+
+// Select by ID
+const todo = await todoRepository.findById(todoId);
 
 // Insert
-await db.insert(todosTable).values({ content: "..." });
+await todoRepository.create("Todo content", false);
 
-// Update with filter
-await db.update(todosTable)
-  .set({ isCompleted: true })
-  .where(eq(todosTable.id, todoId));
+// Update by ID
+await todoRepository.update(todoId, true);
 
-// Delete
-await db.delete(todosTable).where(eq(todosTable.id, todoId));
+// Delete by ID
+await todoRepository.delete(todoId);
+
+// Using QueryBuilder for complex queries
+const todos = await executeQuery<Todo>({
+  sql: 'SELECT id, content, "isCompleted" FROM todos WHERE "isCompleted" = :completed',
+  parameters: [
+    {
+      name: "completed",
+      value: { booleanValue: false },
+    },
+  ],
+});
 ```
 
 ### API Routing Pattern
@@ -248,7 +259,7 @@ export const myApi = new sst.aws.Function("MyApi", {
 ```typescript
 export const getTodos = async (ctx: Context) => {
   try {
-    const todos = await db.select().from(todosTable);
+    const todos = await todoRepository.findAll();
     return ctx.json(todos, 200);
   } catch (error) {
     console.error("Error fetching todos:", error);
@@ -267,11 +278,13 @@ export const getTodos = async (ctx: Context) => {
 ## Best Practices
 
 1. **Keep handlers focused**: One responsibility per handler
-2. **Export database schema**: Always export tables for reuse
+2. **Export entities**: Always export entity classes for reuse across modules
 3. **Link resources**: Use SST's `link` to connect Lambda functions to resources
 4. **Use Resource imports**: Import `Resource` from `sst` to access linked resources
-5. **Type safety**: Leverage Drizzle's type inference for database operations
-6. **Migrations first**: Generate migrations before schema changes go to production
+5. **Type safety**: Leverage TypeScript's type inference for entity and repository operations
+6. **Repository pattern**: Always use repositories for database operations, never direct DataSource queries in handlers
+7. **Decorators**: Use `!` assertion for entity properties to avoid initialization errors
+8. **Migrations**: Use `synchronize: true` in development, create explicit migrations for production
 
 ## Common Patterns
 
@@ -284,15 +297,18 @@ export const getTodos = async (ctx: Context) => {
 
 ### Adding a Database Table
 
-1. Define schema in `packages/backend/src/db/schema.ts`
-2. Generate migration: `cd packages/backend && npx drizzle-kit generate`
-3. Apply migration: `npx sst shell "npx drizzle-kit migrate"`
-4. Create handlers that use the new table
+1. Create entity class in `packages/backend/src/db/entities/`
+2. Add entity decorators (`@Entity`, `@Column`, etc.)
+3. Export repository getter in `packages/backend/src/db/index.ts`
+4. In development, TypeORM auto-creates the table (synchronize mode)
+5. For production, generate migration: `npx typeorm migration:generate`
+6. Create handlers that use the new repository
 
 ## Notes for Agents
 
 - This codebase has NO linting or formatting configuration - maintain consistency with existing code
 - No test framework exists - don't assume test commands work
 - SST handles all building/bundling - no explicit build step needed
-- Database changes require migration files - don't modify the database directly
 - Resources are linked at infrastructure level - access via `Resource.ResourceName`
+- TypeScript compilation may show errors for SST types until `sst dev` generates them
+- Database migrations are run manually via `npm run migrate` when needed

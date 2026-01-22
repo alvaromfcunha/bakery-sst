@@ -5,9 +5,10 @@ import { getTodos } from "./handlers/getTodos";
 import { createTodo } from "./handlers/createTodo";
 import { updateTodo } from "./handlers/updateTodo";
 
-const app = new Hono()
-  .get("/todo", getTodos)
-  .post("/todo", createTodo)
-  .patch("/todo", updateTodo);
+const app = new Hono();
+
+app.get("/todo", getTodos);
+app.post("/todo", createTodo);
+app.patch("/todo/:id", updateTodo);
 
 export const handler = handle(app);

@@ -6,5 +6,6 @@ export const db = new sst.aws.Aurora("DB", {
     min: "0.5 ACU",
     max: "1 ACU",
   },
-  vpc
+  vpc,
+  version: "17.4"
 });

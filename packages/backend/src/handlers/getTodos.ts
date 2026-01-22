@@ -1,10 +1,8 @@
 import { Context } from "hono";
 
-import { db } from "../db";
-import { todosTable } from "../db/schema";
+import { todoRepository } from "../db";
 
 export const getTodos = async (ctx: Context) => {
-  const todos = await db.select().from(todosTable);
-
+  const todos = await todoRepository.findAll();
   return ctx.json(todos, 200);
 };
